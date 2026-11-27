@@ -5,7 +5,7 @@ user-invokable: true
 argument-hint: "[url-or-domain] [--config path/go-live.toml] [--save]"
 license: MIT
 metadata:
-  version: "2.3.0"
+  version: "2.4.0"
   category: launch
   requires: "python3 >= 3.11 (standard library only)"
 ---
@@ -24,6 +24,25 @@ re-read them when needed (sections "Step 3.2", "Priority logic", "Operational no
 | Cross-source consistency | prose in the notes | **category S**: privacy ↔ real vendors, SPF/DKIM ↔ provider, VAT number, cookies |
 | History | none | **JSON for every run + comparison** with the previous one |
 | Configuration | none | **`go-live.toml`** per site (providers, exceptions, thresholds) |
+| Markets | Italy-centric | **profiles**: `it` (Italy) and `intl` (international/English sites: EU, UK, US) |
+
+## Site profile: Italian vs. international (`profile`, `jurisdictions`)
+
+`go-live.toml` has `profile = "it" | "intl" | "auto"` (default `auto`: `it` if `language = "it"` or the domain ends in `.it`,
+otherwise `intl`). Ask the user which applies if you cannot tell. The profile changes **what the script checks**, not only the language:
+
+| Area | `it` | `intl` |
+|---|---|---|
+| Company ID (F02, S04) | Italian VAT (P.IVA) with checksum | EU VAT, UK company number, US EIN (format only, no checksum); consistency across footer/privacy/cookie/terms |
+| Company details (F01, F03, F07) | Srl/SpA…, REA / Registro Imprese | Ltd/LLC/Inc/GmbH…, company number/registered office; **❌ for EU/UK** sites, ⚠️ for US-only |
+| Privacy content (E09) | controller, legal basis, retention, rights, **Garante**, extra-EU transfers, DPO | same core items plus per `jurisdictions`: **eu** (supervisory authority, international transfers, DPO), **uk** (ICO), **us** (CCPA/CPRA: California, categories of personal information, opt-out of sale/sharing) |
+| US opt-out link (E12) | – | `"us"`: "Do Not Sell or Share My Personal Information" / "Your Privacy Choices" link; Global Privacy Control stays 🔲 manual |
+| Accessibility statement (I05) | ❌ if missing | ⚠️ if missing (required for the public sector and, since 2025, many EU services under the European Accessibility Act; not required by ADA/Section 508) |
+| Footer phone (F05) | `+39` | any international format |
+| Browser locale | `it-IT` | `en-US` (`en-GB` for UK-only) |
+
+Both profiles look for English and Italian URL paths (`/terms-of-service`, `/cookies`, `/about-us`, …). `jurisdictions` (default
+`["eu"]`) applies to `intl` only, e.g. `jurisdictions = ["eu", "uk", "us"]`. Legal findings remain technical, never legal advice.
 
 ## Non-negotiable rules
 

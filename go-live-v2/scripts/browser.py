@@ -33,8 +33,8 @@ def is_hit(u):
 
 
 ANALYTICS_COOKIE = re.compile(r"^(_ga|_gid|_gat|_gcl|_fbp|_fbc|_hj|__utm|ajs_|mp_|_clck|_clsk|_pk_|_uet|_ttp|li_)", re.I)
-ACCEPT = re.compile(r"accett|accept|consent|acconsent|va bene|allow all|ok\b|agree", re.I)
-REJECT = re.compile(r"rifiut|reject|deny|nega|solo (i )?necessari|only necessary|necessary only|continua senza|decline", re.I)
+ACCEPT = re.compile(r"accett|accept|consent|acconsent|va bene|allow all|got it|ok\b|agree|i understand", re.I)
+REJECT = re.compile(r"rifiut|reject|deny|nega|solo (i )?necessari|only necessary|necessary only|essential only|strictly necessary|continua senza|continue without|decline|refuse|opt[- ]out|no,? thanks", re.I)
 MANAGE = re.compile(r"person|prefer|gestisc|manage|settings|impostaz|opzioni|customi|scegli", re.I)
 SKIP = re.compile(r"salta|skip|vai al contenuto|main content", re.I)
 
@@ -59,13 +59,16 @@ def short(s, n=140):
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
+LOCALE = "it-IT"  # sovrascritto da --locale
+
+
 def new_ctx(browser, mobile=False):
     if mobile:
         return browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
-                                   has_touch=True, locale="it-IT",
+                                   has_touch=True, locale=LOCALE,
                                    user_agent="Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
                                               "(KHTML, like Gecko) Chrome/120 Mobile Safari/537.36 go-live-audit")
-    return browser.new_context(viewport={"width": 1366, "height": 800}, locale="it-IT")
+    return browser.new_context(viewport={"width": 1366, "height": 800}, locale=LOCALE)
 
 
 def goto(page, url, timeout=45000):
@@ -116,7 +119,7 @@ def find_banner(page):
             try:
                 if el.is_visible():
                     txt = (el.inner_text(timeout=800) or "").strip()
-                    if re.search(r"cookie|consens|privacy|tracciament", txt, re.I) and len(txt) > 20:
+                    if re.search(r"cookie|consens|privacy|tracciament|consent|tracking|your choices", txt, re.I) and len(txt) > 20:
                         return el, txt
             except Exception:
                 continue
@@ -152,7 +155,7 @@ def consent_tests(browser, base, policy_text, shots):
         add("E04", "Cookie banner presente (browser)", "ok", "banner visibile al primo caricamento; " + "; ".join(parts))
         if btn["accept"] and not btn["reject"]:
             add("E04b", "Banner: «Rifiuta» disponibile al primo livello come «Accetta»", "warn",
-                "c'è «Accetta» ma nessun pulsante di rifiuto/solo necessari al primo livello (le linee guida del Garante lo richiedono: segnalazione tecnica, non giudizio legale)")
+                "c'è «Accetta» ma nessun pulsante di rifiuto/solo necessari al primo livello (le linee guida di Garante/EDPB/ICO lo richiedono: segnalazione tecnica, non giudizio legale)")
         else:
             add("E04b", "Banner: «Rifiuta» disponibile al primo livello come «Accetta»", "ok" if btn["reject"] else "manual",
                 "presente" if btn["reject"] else "pulsanti non riconosciuti automaticamente")
@@ -444,7 +447,10 @@ def main():
     ap.add_argument("--chrome")
     ap.add_argument("--shots")
     ap.add_argument("--no-mobile", action="store_true")
+    ap.add_argument("--locale", default="it-IT")
     args = ap.parse_args()
+    global LOCALE
+    LOCALE = args.locale
     base = args.url.rstrip("/")
     paths = [p for p in args.pages.split(",") if p] or ["/"]
     policy = open(args.policy_text).read() if args.policy_text and os.path.exists(args.policy_text) else ""

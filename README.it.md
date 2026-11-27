@@ -13,7 +13,7 @@ Lo stato di ogni controllo è ✅ / ⚠️ / ❌ / 🔲 (manuale), con priorità
 
 La v2 non sostituisce la v1: ne riusa le definizioni delle categorie (A–R), le regole di priorità e le note operative. **Installa entrambe.**
 
-> Nota: i file delle skill (`SKILL.md`) sono scritti in italiano. Quando le usi tramite Claude, il report finale è scritto nella **tua lingua** (quella della conversazione o quella che chiedi, es. "report in inglese"). I file `.md`/`.json` scritti da `collect.py` lanciato direttamente da terminale restano in italiano.
+> Nota: `SKILL.md` è in inglese (versioni italiane: `SKILL.it.md`). **Profili sito (v2.4.0):** `profile = "it"` (Italia) o `"intl"` (siti internazionali/inglesi) con `jurisdictions = ["eu", "uk", "us"]` in `go-live.toml` — vedi il template. I titoli dei controlli scritti da `collect.py` restano in italiano; usando le skill tramite Claude il report finale è nella **tua lingua** (es. "report in inglese").
 
 ---
 

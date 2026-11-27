@@ -37,19 +37,22 @@ CATS = {
 ICON = {"ok": "✅", "warn": "⚠️", "fail": "❌", "manual": "🔲", "na": "➖"}
 
 DEFAULTS = {
-    "name": None, "domain": None, "url": None, "language": "it", "multilingual": False,
+    "name": None, "domain": None, "url": None, "language": None, "multilingual": False,
+    # profile: "it" (Italia: P.IVA, Garante, REA), "intl" (siti internazionali/inglesi), "auto" (it se language=it o dominio .it)
+    # jurisdictions (solo intl): quali normative controllare: "eu" (GDPR/ePrivacy), "uk" (UK GDPR/PECR), "us" (CCPA/CPRA)
+    "profile": "auto", "jurisdictions": [],
     "crawl": {"delay_s": 1.0, "max_pages": 30, "max_link_checks": 60, "max_external_checks": 15,
               "sample_paths": []},
     "email": {"sends_email": True, "auth_via_email": False, "providers": [], "dkim_selectors": []},
-    "legal": {"privacy_paths": ["/privacy", "/privacy-policy", "/informativa-privacy"],
-              "terms_paths": ["/termini", "/termini-e-condizioni", "/terms", "/condizioni"],
-              "cookie_paths": ["/cookie", "/cookie-policy"],
-              "accessibility_paths": ["/accessibilita", "/accessibility", "/dichiarazione-accessibilita"],
-              "about_paths": ["/chi-siamo", "/about", "/about-us", "/perche-noi", "/azienda", "/team"],
+    "legal": {"privacy_paths": ["/privacy", "/privacy-policy", "/informativa-privacy", "/privacy-notice", "/privacy-statement", "/legal/privacy"],
+              "terms_paths": ["/termini", "/termini-e-condizioni", "/terms", "/condizioni", "/terms-of-service", "/terms-and-conditions", "/terms-of-use", "/tos", "/legal/terms"],
+              "cookie_paths": ["/cookie", "/cookie-policy", "/cookies", "/cookie-notice", "/cookie-statement", "/legal/cookies"],
+              "accessibility_paths": ["/accessibilita", "/accessibility", "/dichiarazione-accessibilita", "/accessibility-statement"],
+              "about_paths": ["/chi-siamo", "/about", "/about-us", "/perche-noi", "/azienda", "/team", "/company", "/who-we-are", "/our-story"],
               "expected_subprocessors": [], "vat": None},
     # agent: markdown = None (auto: i controlli D05-D07/D11 si applicano solo se la home serve Markdown),
     #        True (il sito dichiara di supportarlo: l'assenza è un fallimento), False (non applicabile)
-    "agent": {"markdown": None, "contact_paths": ["/contact", "/contatti", "/contattaci", "/contact-us"],
+    "agent": {"markdown": None, "contact_paths": ["/contact", "/contatti", "/contattaci", "/contact-us", "/support", "/get-in-touch"],
               "trust_min_chars": 500,
               # passo opzionale (--ax): CLI "ax" di Ora, INVIA IL DOMINIO a ora.ai. Versione fissata per evitare sorprese.
               "isagentic": False, "isagentic_min_score": 90, "isagentic_max_age_h": 24,
@@ -126,6 +129,11 @@ AI_BOTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-Web",
 KEY_BOTS = ["GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended"]
 ANALYTICS_COOKIES = re.compile(r"^(_ga|_gid|_gat|_gcl|_fbp|_fbc|_hj|__utm|ajs_|mp_|_clck|_clsk|_pk_)", re.I)
 
+# identificativo fiscale/societario per i siti internazionali: VAT UE (IT12345678901, DE123456789, ...), EIN USA, company number UK
+BIZ_ID_RX = (r"(?:VAT(?:\s*(?:no\.?|number|reg(?:istration)?(?:\s*no\.?)?|id))?|EIN|Tax\s*ID|Company\s*(?:no\.?|number|reg(?:istration)?(?:\s*no\.?)?)|"
+             r"Registered\s*(?:no\.?|number)|Registration\s*(?:no\.?|number)|Reg\.?\s*No\.?|USt-?IdNr\.?|TVA|NIF|CIF|BTW)"
+             r"[\s:#.-]{0,6}((?:[A-Z]{2}\s?)?\d[\d\s.-]{5,16}\d|[A-Z]{2}\d{6,8})")
+
 # priorità: (priorità se fail, priorità se warn)
 PRIO = {
     "A01": ("P0", "P1"), "A06": ("P1", "P2"), "A07": ("P1", "P2"), "B01": ("P0", "P2"), "B02": ("P0", "P2"),
@@ -133,7 +141,7 @@ PRIO = {
     "E03": ("P1", "P2"), "E04": ("P0", "P1"), "E05": ("P0", "P1"), "E06": ("P0", "P1"), "F02": ("P1", "P2"),
     "H01": ("P1", "P2"), "I01": ("P1", "P2"), "I03": ("P1", "P2"), "I05": ("P1", "P2"), "J01": ("P1", "P2"),
     "K02": ("P1", "P1"), "M01": ("P1", "P2"), "P03": ("P1", "P2"), "Q01": ("P1", "P2"), "R01": ("P1", "P2"),
-    "S01": ("P0", "P1"), "S03": ("P1", "P1"), "S04": ("P1", "P2"),
+    "S01": ("P0", "P1"), "E12": ("P2", "P2"), "S03": ("P1", "P1"), "S04": ("P1", "P2"),
     "E04": ("P0", "P1"), "E04b": ("P1", "P1"), "E06b": ("P0", "P1"), "E06c": ("P0", "P1"), "E06d": ("P0", "P1"),
     "D05": ("P2", "P2"), "D06": ("P2", "P2"), "D07": ("P3", "P3"), "D08": ("P2", "P2"), "D10": ("P2", "P2"),
     "D11": ("P1", "P1"), "D12": ("P3", "P3"),
@@ -187,6 +195,12 @@ def load_config(path, url_arg):
     cfg["domain"] = (cfg.get("domain") or u.hostname).removeprefix("www.")
     cfg["url"] = f"{u.scheme or 'https'}://{u.hostname}".rstrip("/")
     cfg["name"] = cfg.get("name") or cfg["domain"]
+    prof = str(cfg.get("profile") or "auto").lower()
+    if prof == "auto":
+        prof = "it" if (str(cfg.get("language") or "").lower().startswith("it") or cfg["domain"].endswith(".it")) else "intl"
+    cfg["profile"] = prof
+    cfg["language"] = cfg.get("language") or ("it" if prof == "it" else "en")
+    cfg["jurisdictions"] = [j.lower() for j in (cfg.get("jurisdictions") or ["eu"])]
     return cfg
 
 
@@ -916,8 +930,9 @@ class Collector:
         a.add("I04", "Landmark ARIA/HTML (main, nav, footer)", "ok" if land_ok else "warn",
               f"main assente su: {', '.join(no_main[:5])}" if no_main else "main/nav presenti")
         pth, _ = self.first_ok(self.cfg["legal"]["accessibility_paths"])
-        a.add("I05", "Dichiarazione di accessibilità presente", "ok" if pth else "fail",
-              pth or "nessuna tra " + ", ".join(self.cfg["legal"]["accessibility_paths"]) + " risponde 200")
+        a.add("I05", "Dichiarazione di accessibilità presente", "ok" if pth else ("warn" if self.cfg["profile"] == "intl" else "fail"),
+              pth or "nessuna tra " + ", ".join(self.cfg["legal"]["accessibility_paths"]) + " risponde 200"
+              + (" (siti internazionali: obbligatoria per il settore pubblico e, dal 2025, per molti servizi UE — European Accessibility Act; consigliata altrove; USA: ADA/Section 508 non richiedono una dichiarazione)" if self.cfg["profile"] == "intl" and not pth else ""))
         vp = self.home["p"].meta("viewport") or ""
         vbad = re.search(r"user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b", vp)
         a.add("I09", "Viewport senza blocco dello zoom", "fail" if vbad else ("ok" if vp else "warn"), vp or "meta viewport assente")
@@ -1116,6 +1131,7 @@ class Collector:
     # ---------------------------------------------------------------- E, F, H, R, S: legale, azienda, coerenza
     def run_legal_company(self):
         a, lg = self.a, self.cfg["legal"]
+        intl, jur = self.cfg["profile"] == "intl", self.cfg["jurisdictions"]
         found = {}
         for key, cid, title in (("privacy_paths", "E01", "Privacy Policy"), ("terms_paths", "E02", "Termini e Condizioni"), ("cookie_paths", "E03", "Cookie Policy")):
             pth, pg = self.first_ok(lg[key])
@@ -1154,53 +1170,97 @@ class Collector:
         self.a.facts["cookies_first_response"] = ck
         a.add("E06", "Nessun cookie di analytics impostato prima del consenso (prima risposta)", "fail" if an else "ok",
               f"cookie analytics impostati dal server: {an}" if an else f"cookie sulla prima risposta: {ck or 'nessuno'}; i cookie impostati da JS dopo il caricamento richiedono il browser")
-        rv = bool(re.search(r"revoc|modific\w+ (le )?(tue )?(preferenze|consens)|gestisci|impostazioni cookie|preferenze", cook, re.I))
+        rv = bool(re.search(r"revoc|modific\w+ (le )?(tue )?(preferenze|consens)|gestisci|impostazioni cookie|preferenze|withdraw|manage (your )?(cookie )?(preferences|settings|consent)|cookie (settings|preferences)|change your (consent|cookie)|update your (consent|preferences)", cook, re.I))
         a.add("E07", "Revoca/modifica del consenso descritta nella cookie policy", "na" if not cook else ("ok" if rv else "warn"), "trovata" if rv else "non trovata")
         mail_obf = "email-protection" in " ".join(pg["html"] for pg in (found["privacy_paths"][1],) if pg)
         priv_mail = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", priv)
         mt = any(x["attrs"].get("href", "").startswith("mailto:") for pg in [found["privacy_paths"][1]] if pg for x in pg["p"].anchors)
         a.add("E08", "Indirizzo email per richieste privacy presente", "ok" if (priv_mail or mt) else ("warn" if mail_obf else "fail" if priv else "na"),
               (priv_mail.group(0) if priv_mail else "mailto presente" if mt else "indirizzo offuscato da Cloudflare: non leggibile da script" if mail_obf else "nessun indirizzo"))
-        checks = {
-            "titolare del trattamento": r"titolare del trattamento|data controller",
-            "base giuridica": r"base giuridica|art\.?\s*6|legittimo interesse",
-            "conservazione/retention": r"conserv|retention|per quanto tempo|per il tempo",
-            "diritti dell'interessato": r"diritt\w+ (di|dell)|artt?\.?\s*1[5-9]|accesso, rettifica|cancellazione",
-            "reclamo al Garante": r"garante",
-            "trasferimenti extra-UE": r"extra[- ]?ue|paesi terzi|clausole contrattuali|data privacy framework|scc\b|fuori dall.unione",
-            "DPO": r"\bdpo\b|responsabile della protezione dei dati|data protection officer",
-        }
+        if intl:
+            checks = {
+                "data controller": r"data controller|controller of (your|the)|who we are|responsible for (your|the) (personal )?(data|information)",
+                "legal basis": r"legal basis|lawful basis|legitimate interests?|art\.?\s*6",
+                "retention": r"retain|retention|how long|stored for|kept for",
+                "your rights": r"your rights|right to (access|erasure|delete|rectif|know|object)|access, rectification|erasure",
+            }
+            if "eu" in jur:
+                checks.update({
+                    "complaint to supervisory authority (EU)": r"supervisory authority|data protection authority|lodge a complaint|file a complaint",
+                    "international transfers (EU)": r"international transfers?|outside (of )?the (eea|eu|european)|standard contractual clauses|\bsccs?\b|data privacy framework|adequacy|third countr",
+                    "DPO (EU)": r"\bdpo\b|data protection officer",
+                })
+            if "uk" in jur:
+                checks["ICO (UK)"] = r"\bico\b|information commissioner"
+            if "us" in jur:
+                checks.update({
+                    "California / CCPA-CPRA (US)": r"california|ccpa|cpra",
+                    "categories of personal information (US)": r"categories of personal (information|data)",
+                    "opt-out of sale/sharing (US)": r"do not (sell|share)|opt[- ]out of (the )?(sale|sharing)|sell or share",
+                })
+        else:
+            checks = {
+                "titolare del trattamento": r"titolare del trattamento|data controller",
+                "base giuridica": r"base giuridica|art\.?\s*6|legittimo interesse",
+                "conservazione/retention": r"conserv|retention|per quanto tempo|per il tempo",
+                "diritti dell'interessato": r"diritt\w+ (di|dell)|artt?\.?\s*1[5-9]|accesso, rettifica|cancellazione",
+                "reclamo al Garante": r"garante",
+                "trasferimenti extra-UE": r"extra[- ]?ue|paesi terzi|clausole contrattuali|data privacy framework|scc\b|fuori dall.unione",
+                "DPO": r"\bdpo\b|responsabile della protezione dei dati|data protection officer",
+            }
         miss = [k for k, rx in checks.items() if not re.search(rx, priv, re.I)] if priv else []
         a.add("E09", "Privacy: elementi tecnici attesi presenti (non è un giudizio legale)", "na" if not priv else ("warn" if miss else "ok"),
               ("non trovati nel testo: " + ", ".join(miss) + " (da confrontare con la realtà e con un legale)") if miss else "tutti presenti nel testo")
         dates = {}
         for k, t in (("privacy", priv), ("cookie", cook), ("termini", terms)):
-            m = re.search(r"(?:ultimo aggiornamento|aggiornat[oa]|ultima modifica|last updated)[:\s]*(?:il |a )?([0-9]{1,2}\s+\w+\s+20\d\d|\w+\s+20\d\d|\d{1,2}/\d{1,2}/20\d\d)", t, re.I)
+            m = re.search(r"(?:ultimo aggiornamento|aggiornat[oa]|ultima modifica|last updated|last modified|last revised|effective(?: date)?|updated)[:\s]*(?:on |il |a )?([0-9]{1,2}\s+\w+\s+20\d\d|\w+\s+\d{1,2},?\s+20\d\d|\w+\s+20\d\d|\d{1,2}/\d{1,2}/20\d\d)", t, re.I)
             if m:
                 dates[k] = m.group(1)
         a.add("E10", "Date di aggiornamento coerenti tra le pagine legali", "warn" if len(set(dates.values())) > 1 else ("na" if len(dates) < 2 else "ok"),
               "; ".join(f"{k}: {v}" for k, v in dates.items()) or "nessuna data trovata")
         for cid, t in (("E11", "Revisione legale complessiva (base giuridica per ogni trattamento, retention, DPIA)"),):
             a.add(cid, t, "manual", "sempre da far rivedere a un professionista")
+        if intl and "us" in jur:
+            hits = [x for x in self.home["p"].anchors if re.search(r"do not (sell|share)|your (california )?privacy choices|opt[- ]out", x.get("text", "") + " " + x["attrs"].get("href", ""), re.I)]
+            a.add("E12", "USA (CCPA/CPRA): link «Do Not Sell or Share My Personal Information» / «Your Privacy Choices»", "ok" if hits else "warn",
+                  (hits[0].get("text") or hits[0]["attrs"].get("href", "")) if hits else "assente: obbligatorio solo se il sito vende/condivide dati personali (pubblicità comportamentale incl.); verificare anche che il segnale Global Privacy Control (Sec-GPC) sia rispettato")
         # F: company
         foot = self.home["p"].footer()
         fl = foot + " " + (self.legal_text.get("privacy_paths", "")[:1500])
-        piva = re.findall(r"(?:P\.?\s*IVA|partita iva|VAT)[^\d]{0,15}((?:IT)?\s?\d{11})", foot, re.I)
-        pv = re.sub(r"\D", "", piva[0]) if piva else None
-        company = re.search(r"\b([A-ZÀ-Ý][\w&.' -]{1,40}\s(?:S\.?r\.?l\.?s?|S\.?p\.?A\.?|S\.?n\.?c\.?|S\.?a\.?s\.?|Ltd|GmbH|Inc|LLC))", foot)
-        addr = re.search(r"\b(Via|Viale|Piazza|Piazzale|Calle|Corso|Largo|Strada|Vicolo|Campo|Fondamenta|Street|Str\.)\s[\w'’ .,]{2,45}?\d+\s*[,—–-]?\s*(\d{5})?", foot)
-        a.add("F01", "Footer: ragione sociale", "ok" if company else "fail", company.group(1) if company else "non riconosciuta (cercare Srl/SpA/… nel footer)")
-        a.add("F02", "Footer: P.IVA / VAT", "fail" if not pv else ("ok" if piva_valid(pv) else "warn"),
-              (f"{pv} — checksum {'valido' if piva_valid(pv) else 'NON valido'}") if pv else "assente nel footer")
-        a.add("F03", "Footer: indirizzo sede", "ok" if addr else "fail", addr.group(0).strip() if addr else "non riconosciuto")
+        if intl:
+            ids = re.findall(BIZ_ID_RX, foot, re.I)
+            pv = re.sub(r"[\s.-]", "", ids[0]) if ids else None
+            company = re.search(r"\b([A-Z][\w&.' -]{1,40}\s(?:Ltd\.?|Limited|LLC|L\.L\.C\.|Inc\.?|Incorporated|Corp\.?|Corporation|GmbH|AG|S\.?A\.?|S\.?A\.?S\.?|B\.?V\.?|N\.?V\.?|AB|ApS|Oy|PLC|LLP|Pty|S\.?r\.?l\.?|S\.?p\.?A\.?))", foot)
+            addr = re.search(r"\b\d{1,5}[A-Za-z]?\s[\w'’ .,-]{2,45}?(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Lane|Ln\.?|Drive|Dr\.?|Boulevard|Blvd\.?|Way|Square|Place|Court|Strasse|Straße|Platz|Rue)\b[\s\w.,'’-]{0,60}?(?:[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}|\b\d{4,5}(?:-\d{4})?\b|[A-Z]{2}\s\d{5})?|\b(?:P\.?O\.?\s*Box|Suite|Floor)\s\w+", foot)
+            strict = bool({"eu", "uk"} & set(jur))
+            a.add("F01", "Footer: ragione sociale", "ok" if company else ("fail" if strict else "warn"), company.group(1) if company else "non riconosciuta (cercare Ltd/LLC/Inc/GmbH/… nel footer; obbligatoria per i siti commerciali UE/UK)")
+            a.add("F02", "Footer: partita IVA / VAT / EIN / company number", "ok" if pv else ("fail" if strict else "warn"),
+                  pv or "assente nel footer (UE: VAT/registro imprese; UK: company number; USA: non obbligatorio)")
+            a.add("F03", "Footer: indirizzo sede", "ok" if addr else ("fail" if strict else "warn"), addr.group(0).strip() if addr else "non riconosciuto")
+        else:
+            piva = re.findall(r"(?:P\.?\s*IVA|partita iva|VAT)[^\d]{0,15}((?:IT)?\s?\d{11})", foot, re.I)
+            pv = re.sub(r"\D", "", piva[0]) if piva else None
+            company = re.search(r"\b([A-ZÀ-Ý][\w&.' -]{1,40}\s(?:S\.?r\.?l\.?s?|S\.?p\.?A\.?|S\.?n\.?c\.?|S\.?a\.?s\.?|Ltd|GmbH|Inc|LLC))", foot)
+            addr = re.search(r"\b(Via|Viale|Piazza|Piazzale|Calle|Corso|Largo|Strada|Vicolo|Campo|Fondamenta|Street|Str\.)\s[\w'’ .,]{2,45}?\d+\s*[,—–-]?\s*(\d{5})?", foot)
+            a.add("F01", "Footer: ragione sociale", "ok" if company else "fail", company.group(1) if company else "non riconosciuta (cercare Srl/SpA/… nel footer)")
+            a.add("F02", "Footer: P.IVA / VAT", "fail" if not pv else ("ok" if piva_valid(pv) else "warn"),
+                  (f"{pv} — checksum {'valido' if piva_valid(pv) else 'NON valido'}") if pv else "assente nel footer")
+            a.add("F03", "Footer: indirizzo sede", "ok" if addr else "fail", addr.group(0).strip() if addr else "non riconosciuto")
         has_mail = bool(re.search(r"@", foot)) or any(x["attrs"].get("href", "").startswith("mailto:") or "email-protection" in x["attrs"].get("href", "") for x in self.home["p"].anchors)
         a.add("F04", "Footer: email di contatto", "ok" if has_mail else "warn", "presente (anche offuscata)" if has_mail else "assente")
-        tel = re.search(r"(\+39[\s\d.-]{6,14}|tel:[+\d]+)", foot + " ".join(x["attrs"].get("href", "") for x in self.home["p"].anchors))
+        tel = re.search(r"(\+(?:39)?[\s\d().-]{7,18}|tel:[+\d]+|\(\d{3}\)\s?\d{3}[-.\s]\d{4})" if intl else r"(\+39[\s\d.-]{6,14}|tel:[+\d]+)",
+                        foot + " ".join(x["attrs"].get("href", "") for x in self.home["p"].anchors))
         a.add("F05", "Footer: telefono (se rilevante)", "ok" if tel else "warn", tel.group(0) if tel else "assente (non obbligatorio)")
-        legal_links = {k: any(re.search(k, x["attrs"].get("href", ""), re.I) for x in self.home["p"].anchors) for k in ("privacy", "termin|condizion|terms", "cookie")}
+        legal_links = {n: any(re.search(rx, x["attrs"].get("href", "") + " " + x.get("text", ""), re.I) for x in self.home["p"].anchors)
+                       for n, rx in (("privacy", "privacy"), ("terms", "termin|condizion|terms|legal|\\btos\\b"), ("cookie", "cookie"))}
         a.add("F06", "Footer: link a Privacy, Termini, Cookie", "ok" if all(legal_links.values()) else "fail", str(legal_links))
-        rea = re.search(r"\bREA\b[^\d]{0,6}[\w ]{0,8}\d+|registro imprese|capitale sociale[^A-Za-z]{0,30}[\d.,]+(?:\s*i\.?v\.?)?", fl, re.I)
-        a.add("F07", "Capitale sociale / REA / Registro Imprese", "ok" if rea else "warn", rea.group(0) if rea else "non trovati (consigliati per le società)")
+        if intl:
+            rea = re.search(r"registered (?:in|office)[^.]{0,60}|company (?:no|number|registration)[^\d]{0,10}[\w-]{5,12}|registered (?:no|number)[^\d]{0,10}[\w-]{5,12}|share capital[^A-Za-z]{0,30}[\d.,]+|HRB\s?\d+|\bRCS\b[^\d]{0,8}\d+|\bKvK\b[^\d]{0,8}\d+", fl, re.I)
+            a.add("F07", "Registro imprese / company number / capitale (se applicabile)", "ok" if rea else ("warn" if "uk" in jur or "eu" in jur else "na"),
+                  rea.group(0) if rea else "non trovati (UK: company number e sede legale sono obbligatori sul sito; UE: registro e numero di iscrizione per le società)")
+        else:
+            rea = re.search(r"\bREA\b[^\d]{0,6}[\w ]{0,8}\d+|registro imprese|capitale sociale[^A-Za-z]{0,30}[\d.,]+(?:\s*i\.?v\.?)?", fl, re.I)
+            a.add("F07", "Capitale sociale / REA / Registro Imprese", "ok" if rea else "warn", rea.group(0) if rea else "non trovati (consigliati per le società)")
         # H
         rnd = f"/zz-go-live-test-{random.Random().randint(10000, 99999)}"
         r404 = self.http.fetch(self.url(rnd))
@@ -1341,17 +1401,24 @@ class Collector:
                 cited_not_seen.append(name)
         a.add("S02", "Fornitori citati nella privacy ma non rilevabili dall'esterno", "warn" if cited_not_seen else "ok",
               (", ".join(cited_not_seen) + ": verificare che siano ancora in uso") if cited_not_seen else "nessuno tra quelli noti")
-        # S03: P.IVA coerente
+        # S03: P.IVA / VAT / company number coerente
         pvs = {}
         for k, t in (("footer", self.home["p"].footer()), ("privacy", priv), ("cookie", cook), ("termini", terms)):
-            m = re.findall(r"(?:P\.?\s*IVA|partita iva|VAT)[^\d]{0,15}((?:IT)?\s?\d{11})", t, re.I)
+            if self.cfg["profile"] == "intl":
+                m = [re.sub(r"[\s.-]", "", x) for x in re.findall(BIZ_ID_RX, t, re.I)]
+            else:
+                m = re.findall(r"(?:P\.?\s*IVA|partita iva|VAT)[^\d]{0,15}((?:IT)?\s?\d{11})", t, re.I)
             if m:
-                pvs[k] = re.sub(r"\D", "", m[0])
+                pvs[k] = re.sub(r"\D", "", m[0]) if self.cfg["profile"] != "intl" else m[0].upper()
         vals = set(pvs.values())
         exp = cfg["legal"].get("vat")
-        bad_vat = len(vals) > 1 or (exp and vals and vals != {re.sub(r"\D", "", exp)})
-        a.add("S04", "P.IVA coerente tra footer, privacy, cookie, termini (e configurazione)", "fail" if bad_vat else ("na" if not vals else "ok"),
-              "; ".join(f"{k}: {v}" for k, v in pvs.items()) or "nessuna P.IVA trovata")
+        expn = (re.sub(r"[\s.-]", "", exp).upper() if self.cfg["profile"] == "intl" else re.sub(r"\D", "", exp)) if exp else None
+        if self.cfg["profile"] == "intl":  # confronto tollerante al prefisso paese (IT123 == 123)
+            vals = {re.sub(r"^[A-Z]{2}(?=\d)", "", v) for v in vals}
+            expn = re.sub(r"^[A-Z]{2}(?=\d)", "", expn) if expn else None
+        bad_vat = len(vals) > 1 or (expn and vals and vals != {expn})
+        a.add("S04", "P.IVA / VAT / company number coerente tra footer, privacy, cookie, termini (e configurazione)", "fail" if bad_vat else ("na" if not vals else "ok"),
+              "; ".join(f"{k}: {v}" for k, v in pvs.items()) or "nessun identificativo trovato")
         # S05: cookie impostati vs cookie policy
         ck = a.facts.get("cookies_first_response", [])
         undocumented = [c for c in ck if cook and c.lower() not in cook.lower()]
@@ -1493,7 +1560,8 @@ class Collector:
         out = os.path.join(tmp, "browser.json")
         shots = os.path.join(self.cfg.get("_outdir", tmp), "shots")
         cmd = [py, os.path.join(SKILL_DIR, "scripts", "browser.py"), "--url", self.base, "--pages", ",".join(paths),
-               "--out", out, "--policy-text", pol, "--shots", shots]
+               "--out", out, "--policy-text", pol, "--shots", shots,
+               "--locale", "it-IT" if self.cfg["profile"] == "it" else ("en-GB" if "uk" in self.cfg["jurisdictions"] and "us" not in self.cfg["jurisdictions"] else "en-US")]
         axe = os.path.join(SKILL_DIR, "node_modules", "axe-core", "axe.min.js")
         if os.path.exists(axe):
             cmd += ["--axe", axe]

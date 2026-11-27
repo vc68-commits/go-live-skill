@@ -699,6 +699,18 @@ If yes, save in the project root with:
 
 ---
 
+## International / non-Italian sites
+
+The checklist above is jurisdiction-neutral except where noted. For sites outside Italy, adapt as follows (the v2 skill automates this
+with `profile = "intl"` and `jurisdictions`):
+
+- **Legal pages:** also look for `/privacy-policy`, `/privacy-notice`, `/terms`, `/terms-of-service`, `/terms-and-conditions`, `/tos`, `/cookie-policy`, `/cookies`, `/accessibility-statement`, `/about-us`, `/contact`, not only `/privacy`, `/termini`, `/cookie`, `/chi-siamo`.
+- **Company info (F):** replace "VAT number" with the local identifier — EU VAT number / commercial register entry (EU), Companies House number + registered office (UK; mandatory on the website), EIN or state registration (US; not mandatory on the site). Match the legal entity suffix (Ltd, LLC, Inc, GmbH, …) and use the local phone format, not only `+39`.
+- **Privacy/GDPR (E):** EU/EEA → GDPR + ePrivacy (supervisory authority complaint, international transfers/SCCs/DPF, DPO). UK → UK GDPR + PECR (ICO). US → CCPA/CPRA (California rights, categories of personal information, "Do Not Sell or Share My Personal Information" / "Your Privacy Choices" link, Global Privacy Control honored — 🔲 manual). Other markets (e.g. Brazil LGPD, Canada PIPEDA, Switzerland nFADP): list the local requirement as 🔲 and flag it for legal review.
+- **Accessibility (I):** the accessibility statement is mandatory for Italian/EU public sector and, since June 2025, for many EU consumer services (European Accessibility Act); in the US the reference is ADA / Section 508 / WCAG 2.1-2.2 AA. Mark it ⚠️ (not ❌) outside those cases.
+- **Cookie consent:** opt-in required in EU/UK (a "Reject" button at the first layer is expected); US states are mostly opt-out, so the banner is optional but the opt-out link and GPC apply.
+- **Language/hreflang (N):** for English-language sites declare `lang="en"` (or `en-GB`/`en-US`) and use `x-default`; region variants need matching hreflang pairs.
+
 ## Operational notes
 
 - Always run the codebase scan **before** the HTTP checks: if the project is local and not yet deployed, skip the HTTP checks and mark the 🔲 as "to be verified after deploy"

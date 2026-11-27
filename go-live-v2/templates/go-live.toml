@@ -4,7 +4,14 @@
 name = "nome del sito"            # nome mostrato nel report
 domain = "esempio.it"             # dominio nudo (senza https:// e senza www)
 url = "https://esempio.it"        # URL canonico di produzione
-language = "it"
+language = "it"                   # lingua principale del sito ("it", "en", ...)
+# profile: "it" = sito italiano (P.IVA con checksum, Garante, REA, locale it-IT);
+#          "intl" = sito internazionale/inglese (VAT UE / EIN / company number, normative per giurisdizione, locale en-US/en-GB);
+#          "auto" (default) = "it" se language="it" o dominio .it, altrimenti "intl"
+# profile = "intl"
+# jurisdictions (solo profilo intl; default ["eu"]): "eu" = GDPR/ePrivacy, "uk" = UK GDPR/PECR (ICO, company number),
+#                 "us" = CCPA/CPRA (link "Do Not Sell or Share", categorie di dati, opt-out)
+# jurisdictions = ["eu", "uk", "us"]
 multilingual = false              # true => controlla hreflang
 
 [crawl]                           # richieste CORTESI: sola lettura, ritardo fra richieste
@@ -26,10 +33,10 @@ dkim_selectors = []               # selettori DKIM noti (dalla console del provi
 # Fornitori che DEVONO comparire nella privacy anche se non rilevabili dall'esterno
 # (hosting, database, servizi AI, ecc.): es. ["Hetzner", "Supabase", "OpenAI"]
 expected_subprocessors = []
-vat = ""                          # P.IVA attesa (11 cifre); vuota = solo coerenza fra le pagine
+vat = ""                          # P.IVA attesa (it: 11 cifre) o VAT/EIN/company number (intl); vuota = solo coerenza fra le pagine
 # percorsi alternativi se diversi dai default:
 # privacy_paths = ["/privacy"]
-# terms_paths = ["/termini"]
+# terms_paths = ["/termini"]        # intl: ["/terms", "/terms-of-service"] (già inclusi di default)
 # cookie_paths = ["/cookie"]
 # accessibility_paths = ["/accessibilita"]
 # about_paths = ["/chi-siamo"]

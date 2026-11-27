@@ -5,7 +5,7 @@ user-invokable: true
 argument-hint: "[url-o-dominio] [--config percorso/go-live.toml] [--save]"
 license: MIT
 metadata:
-  version: "2.3.0"
+  version: "2.4.0"
   category: launch
   requires: "python3 >= 3.11 (solo libreria standard)"
 ---
@@ -24,6 +24,16 @@ rileggile quando serve (sezioni "Step 3.2", "Logica priorità", "Note operative"
 | Coerenza tra fonti | prosa nelle note | **categoria S**: privacy ↔ fornitori reali, SPF/DKIM ↔ provider, P.IVA, cookie |
 | Cronologia | nessuna | **JSON per ogni esecuzione + confronto** con la precedente |
 | Configurazione | nessuna | **`go-live.toml`** per sito (provider, eccezioni, soglie) |
+
+## Profilo del sito: italiano o internazionale (`profile`, `jurisdictions`)
+
+`go-live.toml` ha `profile = "it" | "intl" | "auto"` (default `auto`: `it` se `language = "it"` o dominio `.it`, altrimenti `intl`).
+Cambia **cosa controlla lo script**, non solo la lingua:
+
+- **`it`**: P.IVA con checksum, Garante, REA/Registro Imprese, telefono `+39`, locale `it-IT`; dichiarazione di accessibilità ❌ se assente.
+- **`intl`**: VAT UE / company number UK / EIN USA (solo formato e coerenza tra pagine), ragione sociale Ltd/LLC/Inc/GmbH…, ❌ per siti UE/UK e ⚠️ per soli USA; privacy per `jurisdictions`: **eu** (autorità di controllo, trasferimenti internazionali, DPO), **uk** (ICO), **us** (CCPA/CPRA: California, categorie di dati, opt-out vendita/condivisione); nuovo controllo **E12** (link «Do Not Sell or Share My Personal Information»); dichiarazione di accessibilità ⚠️; telefono in formato internazionale; locale `en-US`/`en-GB`.
+
+I percorsi URL inglesi (`/terms-of-service`, `/cookies`, `/about-us`, …) sono cercati in entrambi i profili. `jurisdictions` (default `["eu"]`) vale solo per `intl`, es. `["eu", "uk", "us"]`.
 
 ## Regole non negoziabili
 

@@ -13,7 +13,7 @@ Each check is reported as ✅ / ⚠️ / ❌ / 🔲 (manual), with priority **P0
 
 v2 does not replace v1: it reuses v1's category definitions (A–R), priority rules and operating notes. **Install both.**
 
-> Note: the skill files themselves (`SKILL.md`) are written in Italian. When run through Claude, the final report is written in **your language** (the language of the conversation, or the one you ask for, e.g. "report in English"). The `.md`/`.json` files that `collect.py` writes when run directly from the terminal stay in Italian.
+> Note: `SKILL.md` is in English (Italian versions: `SKILL.it.md`). **Site profiles (v2.4.0):** `profile = "it"` (Italy) or `"intl"` (international/English sites) with `jurisdictions = ["eu", "uk", "us"]` in `go-live.toml` — see the template. The check titles that `collect.py` writes stay in Italian; when run through Claude, the final report is written in **your language** (e.g. "report in English").
 
 ---
 

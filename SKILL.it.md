@@ -699,6 +699,14 @@ Se sì, salva nella root del progetto con:
 
 ---
 
+## Siti internazionali / non italiani
+
+Per siti fuori dall'Italia adatta così (la v2 lo automatizza con `profile = "intl"` e `jurisdictions`): cerca anche i percorsi inglesi
+(`/terms-of-service`, `/privacy-policy`, `/cookies`, `/about-us`); sostituisci la P.IVA con l'identificativo locale (VAT UE, company number UK,
+EIN USA); privacy per giurisdizione (UE GDPR/ePrivacy, UK GDPR/PECR con ICO, USA CCPA/CPRA con link «Do Not Sell or Share» e Global Privacy
+Control 🔲); dichiarazione di accessibilità ⚠️ (non ❌) fuori da settore pubblico/European Accessibility Act; banner cookie opt-in in UE/UK,
+opt-out negli USA.
+
 ## Note operative
 
 - Esegui sempre lo scan codebase **prima** degli HTTP check: se il progetto è locale e non ancora deployato, salta gli HTTP check e segnala i 🔲 come "da verificare dopo deploy"

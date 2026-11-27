@@ -19,10 +19,11 @@ import tomllib
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n_en  # noqa: E402
 from golive_lib import (CTX, Http, doh, doh_values, host_of, html_to_text, image_size, parse_html,  # noqa: E402
                         piva_valid, same_site, tls_info, txt_join)
 
-VERSION = "2.3.0"
+VERSION = "2.5.0"
 
 CATS = {
     "A": "INFRASTRUTTURA & DNS", "B": "SICUREZZA", "C": "SEO FOUNDATION", "D": "GEO / AI VISIBILITY",
@@ -40,7 +41,7 @@ DEFAULTS = {
     "name": None, "domain": None, "url": None, "language": None, "multilingual": False,
     # profile: "it" (Italia: P.IVA, Garante, REA), "intl" (siti internazionali/inglesi), "auto" (it se language=it o dominio .it)
     # jurisdictions (solo intl): quali normative controllare: "eu" (GDPR/ePrivacy), "uk" (UK GDPR/PECR), "us" (CCPA/CPRA)
-    "profile": "auto", "jurisdictions": [],
+    "profile": "auto", "jurisdictions": [], "output_language": None,
     "crawl": {"delay_s": 1.0, "max_pages": 30, "max_link_checks": 60, "max_external_checks": 15,
               "sample_paths": []},
     "email": {"sends_email": True, "auth_via_email": False, "providers": [], "dkim_selectors": []},
@@ -141,7 +142,7 @@ PRIO = {
     "E03": ("P1", "P2"), "E04": ("P0", "P1"), "E05": ("P0", "P1"), "E06": ("P0", "P1"), "F02": ("P1", "P2"),
     "H01": ("P1", "P2"), "I01": ("P1", "P2"), "I03": ("P1", "P2"), "I05": ("P1", "P2"), "J01": ("P1", "P2"),
     "K02": ("P1", "P1"), "M01": ("P1", "P2"), "P03": ("P1", "P2"), "Q01": ("P1", "P2"), "R01": ("P1", "P2"),
-    "S01": ("P0", "P1"), "E12": ("P2", "P2"), "S03": ("P1", "P1"), "S04": ("P1", "P2"),
+    "S01": ("P0", "P1"), "E13": ("P2", "P2"), "S03": ("P1", "P1"), "S04": ("P1", "P2"),
     "E04": ("P0", "P1"), "E04b": ("P1", "P1"), "E06b": ("P0", "P1"), "E06c": ("P0", "P1"), "E06d": ("P0", "P1"),
     "D05": ("P2", "P2"), "D06": ("P2", "P2"), "D07": ("P3", "P3"), "D08": ("P2", "P2"), "D10": ("P2", "P2"),
     "D11": ("P1", "P1"), "D12": ("P3", "P3"),
@@ -200,6 +201,7 @@ def load_config(path, url_arg):
         prof = "it" if (str(cfg.get("language") or "").lower().startswith("it") or cfg["domain"].endswith(".it")) else "intl"
     cfg["profile"] = prof
     cfg["language"] = cfg.get("language") or ("it" if prof == "it" else "en")
+    cfg["output_lang"] = str(cfg.get("output_language") or ("it" if prof == "it" else "en")).lower()[:2]
     cfg["jurisdictions"] = [j.lower() for j in (cfg.get("jurisdictions") or ["eu"])]
     return cfg
 
@@ -1222,7 +1224,7 @@ class Collector:
             a.add(cid, t, "manual", "sempre da far rivedere a un professionista")
         if intl and "us" in jur:
             hits = [x for x in self.home["p"].anchors if re.search(r"do not (sell|share)|your (california )?privacy choices|opt[- ]out", x.get("text", "") + " " + x["attrs"].get("href", ""), re.I)]
-            a.add("E12", "USA (CCPA/CPRA): link «Do Not Sell or Share My Personal Information» / «Your Privacy Choices»", "ok" if hits else "warn",
+            a.add("E13", "USA (CCPA/CPRA): link «Do Not Sell or Share My Personal Information» / «Your Privacy Choices»", "ok" if hits else "warn",
                   (hits[0].get("text") or hits[0]["attrs"].get("href", "")) if hits else "assente: obbligatorio solo se il sito vende/condivide dati personali (pubblicità comportamentale incl.); verificare anche che il segnale Global Privacy Control (Sec-GPC) sia rispettato")
         # F: company
         foot = self.home["p"].footer()
@@ -1671,6 +1673,10 @@ def diff_with_previous(cur, prev):
 
 
 def render_md(res, delta):
+    en = (res["config"].get("output_lang") == "en")
+    T = (lambda x: i18n_en.tr(str(x))) if en else (lambda x: str(x))
+    U = i18n_en.tr_ui if en else (lambda x: x)
+    cats = {k: (i18n_en.CATS.get(k, v) if en else v) for k, v in CATS.items()}
     L = []
     s = res["summary"]
     cfg = res["config"]
@@ -1679,17 +1685,17 @@ def render_md(res, delta):
     L.append(f"URL: {cfg['url']} | Data: {res['generated']} | Pagine campione: {res['facts'].get('pages_ok')} | Richieste: {res['facts'].get('requests')} | Durata: {res['facts'].get('seconds')}s")
     L.append("━" * 55)
     for note in res["notes"]:
-        L.append(f"> ℹ️ {note}")
+        L.append(f"> ℹ️ {T(note)}")
     by = {}
     for c in res["checks"]:
         by.setdefault(c["cat"], []).append(c)
     for cat in CATS:
         if cat not in by:
             continue
-        L.append(f"\n### {cat}. {CATS[cat]}")
+        L.append(f"\n### {cat}. {cats[cat]}")
         for c in sorted(by[cat], key=lambda x: x["id"]):
             pr = f" **[{c['prio']}]**" if c["prio"] in ("P0", "P1") and c["status"] in ("fail", "warn") else ""
-            L.append(f"- {ICON[c['status']]} `{c['id']}` {c['title']}{pr} — {c['evidence']}")
+            L.append(f"- {ICON[c['status']]} `{c['id']}` {T(c['title'])}{pr} — {T(c['evidence'])}")
     tot = sum(v for k, v in s.items() if k != "na")
     L.append("\n" + "━" * 55)
     L.append(f"**SCORE:** {s['ok']}✅ / {tot} verificabili · {s['fail']}❌ · {s['warn']}⚠️ · {s['manual']}🔲 manuali · {s['na']}➖ non applicabili _(conteggi calcolati dallo script)_")
@@ -1701,7 +1707,7 @@ def render_md(res, delta):
             continue
         L.append(f"\n### {label}")
         for c in items:
-            L.append(f"- {ICON[c['status']]} `{c['id']}` {c['title']} — {short(c['evidence'], 220)}")
+            L.append(f"- {ICON[c['status']]} `{c['id']}` {T(c['title'])} — {short(T(c['evidence']), 220)}")
     if delta:
         L.append(f"\n### 🔁 Variazioni rispetto all'esecuzione del {delta['previous']}")
         for k, lab in (("regressions", "Peggiorati"), ("improvements", "Migliorati")):
@@ -1712,7 +1718,12 @@ def render_md(res, delta):
         if not delta["regressions"] and not delta["improvements"] and not delta.get("neutral"):
             L.append("- nessuna variazione di stato")
     L.append("\n_Solo richieste in lettura. I punti 🔲 richiedono browser reale, accessi (Search Console, GA4) o revisione umana. I punti legali sono segnalazioni tecniche, non giudizi legali._")
-    return "\n".join(L)
+    out = "\n".join(L)
+    if en:
+        out = U(out)
+        for k, v in (("🔴 P0 — CRITICI (bloccano il lancio)", "🔴 P0 — CRITICAL (blocks launch)"),):
+            out = out.replace(k, v)
+    return out
 
 
 def build_alert(res, delta, cfg, report_path):
@@ -1786,6 +1797,7 @@ def main():
     ap.add_argument("--no-history", action="store_true")
     ap.add_argument("--browser", action="store_true", help="esegue anche il modulo browser (Playwright/axe/Lighthouse)")
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--lang", choices=["it", "en"], help="lingua del report (default: it per profilo it, en per profilo intl; o [output_language] in config)")
     ap.add_argument("--isagentic", action="store_true",
                     help="passo OPZIONALE: legge il report di Is Agentic (is-agentic.com, sola lettura). ATTENZIONE: invia il dominio a is-agentic.com")
     ap.add_argument("--ax", action="store_true",
@@ -1794,6 +1806,8 @@ def main():
     ap.add_argument("--notify", action="store_true", help="invia un avviso Telegram se qualcosa peggiora (vedi [notify])")
     args = ap.parse_args()
     cfg = load_config(args.config, args.url)
+    if args.lang:
+        cfg["output_lang"] = args.lang
     if args.browser:
         cfg["browser"]["enabled"] = True
     if args.no_browser:
@@ -1808,7 +1822,7 @@ def main():
     col = Collector(cfg)
     audit = col.run()
     now = dt.datetime.now().astimezone()
-    res = {"version": VERSION, "generated": now.strftime("%Y-%m-%d %H:%M"), "config": {k: cfg[k] for k in ("name", "url", "domain")},
+    res = {"version": VERSION, "generated": now.strftime("%Y-%m-%d %H:%M"), "config": {k: cfg[k] for k in ("name", "url", "domain", "profile", "output_lang")},
            "summary": summarize(audit.checks), "checks": audit.checks, "facts": audit.facts, "notes": audit.notes}
     outdir = os.path.join(args.out, cfg["domain"])
     os.makedirs(outdir, exist_ok=True)

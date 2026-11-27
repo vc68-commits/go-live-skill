@@ -5,7 +5,7 @@ user-invokable: true
 argument-hint: "[url-or-domain] [--config path/go-live.toml] [--save]"
 license: MIT
 metadata:
-  version: "2.4.0"
+  version: "2.5.0"
   category: launch
   requires: "python3 >= 3.11 (standard library only)"
 ---
@@ -98,11 +98,12 @@ Sample prompt: `URL: …  Data already collected: <json>. Return ONLY the points
 
 ### Step 4 — Report
 
-**Language:** the script produces texts (check titles, evidence, headings) **in Italian**. Write the final report in the
+**Language:** the script writes check titles, evidence and headings in **Italian** for the `it` profile and in **English** for `intl`
+(`output_language` in the config or `--lang it|en` override this). Write the final report in the
 **user's language** (that of the conversation or the one explicitly requested, e.g. "report in English"; when in doubt,
-the last message), **translating** the script's texts. Do not translate: check IDs (A01, S02…), commands, URLs,
+the last message), **translating** the script's texts when they differ. Untranslated fragments in English output stay in Italian: translate them yourself. Do not translate: check IDs (A01, S02…), commands, URLs,
 technical values, DNS record/header names, status icons (✅ ⚠️ ❌ 🔲) and the counts/score. The `.md` file saved by
-`collect.py` stays in Italian; the one you save with `--save` (Step 5) follows the report's language.
+`collect.py` follows the script language; the one you save with `--save` (Step 5) follows the report's language.
 
 1. **Header** and **SCORE** from the script (copy them as they are).
 2. The categories A-S from the script, with the subagents' additional points marked `(seo-xxx)` and those from the code scan marked `(code)`.

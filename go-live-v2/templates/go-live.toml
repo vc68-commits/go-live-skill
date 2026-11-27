@@ -12,6 +12,7 @@ language = "it"                   # lingua principale del sito ("it", "en", ...)
 # jurisdictions (solo profilo intl; default ["eu"]): "eu" = GDPR/ePrivacy, "uk" = UK GDPR/PECR (ICO, company number),
 #                 "us" = CCPA/CPRA (link "Do Not Sell or Share", categorie di dati, opt-out)
 # jurisdictions = ["eu", "uk", "us"]
+# output_language = "en"          # lingua dei titoli/evidenze del report: "it" o "en" (default: it con profilo it, en con profilo intl; --lang sovrascrive)
 multilingual = false              # true => controlla hreflang
 
 [crawl]                           # richieste CORTESI: sola lettura, ritardo fra richieste
